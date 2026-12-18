@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Task Manager</title>
+</head>
+<body>
+
+    <h1>Task Manager</h1>
+
+    <div id="login">
+        <form id="userform">
+            <input type="text" id="username" placeholder="Enter your name" required><br>
+            <input type="password" id="password" placeholder="Enter your password" required>
+            <button type="submit">Enter</button>
+        </form>
+    </div>
+
+    <div id="tasks" style="display: none;">
+        <h2>My Tasks</h2>
+
+        <form id="taskform">
+            <input type="text" id="task-title" placeholder="Enter a Task" required>
+            <button type="submit">Add</button>
+        </form>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Number</th>
+                    <th>Task</th>
+                    <th>Status</th>
+                    <th></th>
+                    <th>Delete</th>
+                </tr>
+            </thead>
+            <tbody id="task-list"></tbody>
+        </table>
+    </div>
+
+    <script>
+        document.getElementById("userform").addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const name = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+
+            const response = await fetch("http://127.0.0.1:8000/welcome", {
+                method: "POST",
+                headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                body: new URLSearchParams({username: name, password: password})
+            });
+
+            if (response.ok) {
+                document.getElementById("login").style.display = "none";
+                document.getElementById("tasks").style.display = "block";
+
+                loadtasks();
+            }
+        });
+
+        document.getElementById("taskform").addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const task = document.getElementById("task-title").value;
+
+            const response = await fetch("http://127.0.0.1:8000/add", {
+                method: "POST",
+                headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                body: new URLSearchParams({Title: task, Completed: false})
+            });
+
+            if (response.ok) {
+                document.getElementById("task-title").value = "";
+                loadtasks();
+            }
+        });
+
+        async function loadtasks() {
+            const response = await fetch("http://127.0.0.1:8000/tasks");
+            const tasks = await response.json();
+
+            const taskList = document.getElementById("task-list");
+            taskList.innerHTML = "";
+
+            tasks.forEach(task => {
+                const row = document.createElement("tr");
+
+                row.innerHTML = `
+                    <td>${task[0]}</td>
+                    <td>${task[1]}</td>
+                    <td>${task[2] ? "Completed" : "Pending"}</td>
+                `;
+                const actionCell = document.createElement ("td")
+                if (task[2] === 0) {
+                    const button = document.createElement ("button");
+                    button.textContent = "✅";
+
+                    button.addEventListener("click", async function () {
+                        const response = await fetch ("http://127.0.0.1:8000/complete/" + task[0], {method : "PUT"})
+                        if (response.ok) {loadtasks();}
+                    });
+
+                    actionCell.appendChild(button);
+                }
+                else {actionCell.textContent = "-";}
+                
+                const deleteButton = document.createElement ("button");
+                deleteButton.textContent = "🗑";
+                deleteButton.addEventListener ("click", async function () {await deleteTasks(task[0]);});
+
+                const deleteCell = document.createElement("td");
+                deleteCell.appendChild(deleteButton);
+                
+                row.appendChild(actionCell)
+                row.appendChild(deleteCell)
+                taskList.appendChild(row);
+            });
+        }
+    
+    async function deleteTasks (task_id) {
+        const response = await fetch("http://127.0.0.1:8000/delete/" + task_id, {method:"DELETE"});
+        if (response.ok) {loadtasks();}
+    }
+    
+    </script>
+</body>
+</html>
