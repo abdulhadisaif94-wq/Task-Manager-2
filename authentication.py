@@ -1,3 +1,4 @@
+from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, field_validator
 
 class UserOut (BaseModel):
@@ -17,4 +18,10 @@ class UserIn (UserOut):
 
 class UserInDB (UserOut):
     hashed_password : str
+
+password_hasher = PasswordHash.recommended()
+
+def hashing_password (credentials : UserIn) -> UserInDB:
+    hashed = password_hasher.hash(credentials.password)
+    return UserInDB (username = credentials.username ,hashed_password = hashed)
 
