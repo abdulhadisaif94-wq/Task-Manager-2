@@ -1,17 +1,15 @@
 from fastapi import FastAPI, Form
 from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path as FilePath
 from pydantic import BaseModel
 import sqlite3
 
 app = FastAPI()
 connection = sqlite3.connect("tasks.db", check_same_thread=False)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins = ["null"],
-    allow_methods = ["*"],
-    allow_headers = ["*"],
-)
+
+
+app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
 
 cursor = connection.cursor()
 cursor.execute("""CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, Title TEXT, Completed INTEGER)""")
@@ -22,6 +20,10 @@ connection.commit()
 class Tasks(BaseModel):
     Title     : str  
     Completed : bool 
+
+@app.get("/")
+def home():
+    target = (FilePath(__file__).parent / "")
 
 @app.post("/welcome")
 def welcome (username : str = Form (), password : str = Form()):
