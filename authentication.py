@@ -3,7 +3,7 @@ from fastapi import APIRouter,HTTPException
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 
-router = APIRouter (prefix="auth",tags=["auth"])
+router = APIRouter (prefix="/auth",tags=["auth"])
 
 class UserOut (BaseModel):
     model_config = ConfigDict (str_strip_whitespace=True)
@@ -40,12 +40,12 @@ def signup (credentials:UserIn) -> UserOut :
     users_db [user_db.username] = user_db
     return UserOut(username=user_db.username)
 
-@router.post ("/login", response_model=UserOut, status_code=201)
+@router.post ("/login", response_model=UserOut, status_code=200)
 def login (credentials:UserIn) -> UserOut:
     user_db = users_db.get(credentials.username)
-    if not user_db or password_hasher.verify():
+    if not user_db or not password_hasher.verify(credentials.password, user_db.hashed_password):
         raise HTTPException(status_code=401,detail="Invalid credentials.")
-    return UserOut (username=credentials.username)
+    return UserOut (username=user_db.username)
 
 
 
