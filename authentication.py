@@ -31,5 +31,22 @@ def hashing_password (credentials : UserIn) -> UserInDB:
 
 users_db : dict [str,UserInDB] = {}
 
-
+@router.post ("/signup", response_model=UserOut, status_code=201)
+def signup (credentials:UserIn) -> UserOut :
+    if credentials.username in users_db:
+        raise HTTPException (status_code=400,detail="Username taken. ")
     
+    user_db  = hashing_password(credentials)
+    users_db [user_db.username] = user_db
+    return UserOut(username=user_db.username)
+
+@router.post ("/login", response_model=UserOut, status_code=201)
+def login (credentials:UserIn) -> UserOut:
+    user_db = users_db.get(credentials.username)
+    if not user_db or password_hasher.verify():
+        raise HTTPException(status_code=401,detail="Invalid credentials.")
+    return UserOut (username=credentials.username)
+
+
+
+
