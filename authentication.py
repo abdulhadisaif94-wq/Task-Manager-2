@@ -1,10 +1,14 @@
+
+from fastapi import APIRouter,HTTPException
 from pwdlib import PasswordHash
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, Field
+
+router = APIRouter (prefix="auth",tags=["auth"])
 
 class UserOut (BaseModel):
     model_config = ConfigDict (str_strip_whitespace=True)
 
-    username : str
+    username : str = Field (min_length=3 ,max_length=20)
 
     @field_validator ("username")
     @classmethod
@@ -14,7 +18,7 @@ class UserOut (BaseModel):
         return value
 
 class UserIn (UserOut):
-    password : str
+    password : str = Field (min_length=8)
 
 class UserInDB (UserOut):
     hashed_password : str
@@ -25,3 +29,7 @@ def hashing_password (credentials : UserIn) -> UserInDB:
     hashed = password_hasher.hash(credentials.password)
     return UserInDB (username = credentials.username ,hashed_password = hashed)
 
+users_db : dict [str,UserInDB] = {}
+
+
+    
