@@ -12,7 +12,8 @@
         <form id="userform">
             <input type="text" id="username" placeholder="Enter your name" required><br>
             <input type="password" id="password" placeholder="Enter your password" required>
-            <button type="submit">Enter</button>
+            <button type="submit">Login</button>
+            <button type="button" id="signup-btn">Signup</button>
         </form>
     </div>
 
@@ -60,6 +61,30 @@
                 const data = await response.json();
                 const message = typeof data.detail === "string" ? data.detail : "Please check your username and password";
                 alert (message)
+            }
+        });
+        
+        document.getElementById("signup-btn").addEventListener("click", async function (e) {
+
+            const name = document.getElementById ("username").value;
+            const password = document.getElementById ("password").value;
+
+            const response = await fetch ("/auth/signup", {
+                method : "POST",
+                headers : {"Content-Type" : "application/json"},
+                body : JSON.stringify ({username : name,password : password})
+            });
+
+            if (response.ok) {
+                document.getElementById("login").style.display = "none";
+                document.getElementById("tasks").style.display  = "block";
+                alert ("Signed up successfully");
+                loadtasks();
+            }
+            else {
+                const data = await response.json();
+                const message = typeof data.detail === "string" ? data.detail : "Invalid credentials.";
+                alert (message);
             }
         });
 
