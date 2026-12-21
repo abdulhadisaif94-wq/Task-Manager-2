@@ -1,15 +1,17 @@
-from fastapi import FastAPI, Form
+from fastapi                 import FastAPI, Form, HTTPException
+from fastapi.responses       import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path as FilePath
-from pydantic import BaseModel
+from pathlib                 import Path as FilePath
+from pydantic                import BaseModel
 import sqlite3
+from authentication import router as auth_router
 
 app = FastAPI()
 connection = sqlite3.connect("tasks.db", check_same_thread=False)
 
+app.include_router(auth_router)
 
-
-app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
+#app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
 
 cursor = connection.cursor()
 cursor.execute("""CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, Title TEXT, Completed INTEGER)""")
@@ -23,7 +25,11 @@ class Tasks(BaseModel):
 
 @app.get("/")
 def home():
-    target = (FilePath(__file__).parent / "")
+    target = (FilePath(__file__).parent / "index.html").resolve()
+    if not target.exists():
+        raise HTTPException(status_code=404,detail="File not found. ")
+    return FileResponse (target)
+
 
 @app.post("/welcome")
 def welcome (username : str = Form (), password : str = Form()):

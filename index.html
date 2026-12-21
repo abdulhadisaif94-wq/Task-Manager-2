@@ -45,17 +45,21 @@
             const name = document.getElementById("username").value;
             const password = document.getElementById("password").value;
 
-            const response = await fetch("http://127.0.0.1:8000/welcome", {
+            const response = await fetch("/auth/login", {
                 method: "POST",
-                headers: {"Content-Type": "application/x-www-form-urlencoded"},
-                body: new URLSearchParams({username: name, password: password})
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({username: name, password: password})
             });
 
             if (response.ok) {
                 document.getElementById("login").style.display = "none";
                 document.getElementById("tasks").style.display = "block";
-
                 loadtasks();
+            }
+            else {
+                const data = await response.json();
+                const message = typeof data.detail === "string" ? data.detail : "Please check your username and password";
+                alert (message)
             }
         });
 
