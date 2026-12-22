@@ -19,6 +19,7 @@ def get_db():
     finally:
         connection.close()
 
+@app.on_event ("startup")
 def init_db():
     conn = sqlite3.connect ("tasks.db", check_same_thread=False)
     try:
