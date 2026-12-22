@@ -1,9 +1,21 @@
 
-from fastapi import APIRouter,HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Header, status
+from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, field_validator, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 router = APIRouter (prefix="/auth",tags=["auth"])
+
+class AuthSettings(BaseSettings):
+    SECRET_KEY : str
+    ALGORITHM  : str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES : int = 60
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+settings = AuthSettings()
+outh2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
 
 class UserOut (BaseModel):
     model_config = ConfigDict (str_strip_whitespace=True)
@@ -47,6 +59,13 @@ def login (credentials:UserIn) -> UserOut:
         raise HTTPException(status_code=401,detail="Invalid credentials.")
     return UserOut (username=user_db.username)
 
+def verify_decode_token(token: str):
+    pass
 
-
+def get_current_user (authorization : str | None = Header(default=None)) -> int:
+    if not authorization or not authorization.startswith("Bearer"):
+        raise HTTPException (status_code=status.HTTP_401_UNAUTHORIZED,detail="Not authenticated")
+    
+    token = authorization.removeprefix("Bearer").strip()
+    
 
