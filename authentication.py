@@ -15,7 +15,7 @@ class AuthSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = AuthSettings()
-outh2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
 
 class UserOut (BaseModel):
     model_config = ConfigDict (str_strip_whitespace=True)
