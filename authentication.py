@@ -4,8 +4,10 @@ from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import jwt
+import sqlite3
 
 router = APIRouter (prefix="/auth",tags=["auth"])
 
@@ -43,6 +45,22 @@ def hashing_password (credentials : UserIn) -> UserInDB:
     hashed = password_hasher.hash(credentials.password)
     return UserInDB (username = credentials.username ,hashed_password = hashed)
 
+def create_userdb(conn):
+    try:
+        with conn :
+            conn.execute ("""CREATE TABLE IF NOT EXISTS users(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE ,
+            hashed_password TEXT NOT NULL
+            )""")
+    except sqlite3.Error:
+        raise HTTPException (status_code=500,detail="Database initialization failed.")
+
+conn = sqlite3.connect("users.db")
+try:
+    create_userdb(conn)
+finally:
+    conn.close()
 users_db : dict [str,UserInDB] = {}
 
 def create_access_token (user_id : int) -> str:
