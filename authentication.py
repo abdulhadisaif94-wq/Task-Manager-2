@@ -47,8 +47,8 @@ users_db : dict [str,UserInDB] = {}
 
 def create_access_token (user_id : int) -> str:
     expire = datetime.now(timezone.utc) + timedelta (minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    payload = {"sub" : user_id, "exp" : expire}
-    return jwt
+    payload = {"sub" : str(user_id), "exp" : expire}
+    return jwt.encode(payload=payload,key=settings.SECRET_KEY,algorithm=settings.ALGORITHM)
 
 @router.post ("/signup", response_model=UserOut, status_code=201)
 def signup (credentials:UserIn) -> UserOut :
@@ -67,12 +67,20 @@ def login (credentials:UserIn) -> UserOut:
     return UserOut (username=user_db.username)
 
 def verify_decode_token(token: str):
-    pass
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
+        sub = payload.get("sub")
+    except jwt.InvalidTokenError as e:
+        raise HTTPException (status_code=401,detail="Invalid token")
+    if not sub:
+        raise HTTPException (status_code=401,detail="Token not found")
+    return int(sub)
 
 def get_current_user (authorization : str | None = Header(default=None)) -> int:
     if not authorization or not authorization.startswith("Bearer"):
         raise HTTPException (status_code=status.HTTP_401_UNAUTHORIZED,detail="Not authenticated")
     
     token = authorization.removeprefix("Bearer").strip()
-    
+    user_id = verify_decode_token(token=token)
+    return user_id    
 
