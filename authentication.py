@@ -4,6 +4,8 @@ from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from datetime import datetime, timedelta, timezone
+import jwt
 
 router = APIRouter (prefix="/auth",tags=["auth"])
 
@@ -42,6 +44,11 @@ def hashing_password (credentials : UserIn) -> UserInDB:
     return UserInDB (username = credentials.username ,hashed_password = hashed)
 
 users_db : dict [str,UserInDB] = {}
+
+def create_access_token (user_id : int) -> str:
+    expire = datetime.now(timezone.utc) + timedelta (minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    payload = {"sub" : user_id, "exp" : expire}
+    return jwt
 
 @router.post ("/signup", response_model=UserOut, status_code=201)
 def signup (credentials:UserIn) -> UserOut :
