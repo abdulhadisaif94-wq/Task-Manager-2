@@ -19,7 +19,7 @@ class AuthSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = AuthSettings()
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 class UserOut (BaseModel):
     model_config = ConfigDict (str_strip_whitespace=True)
@@ -39,6 +39,10 @@ class UserIn (UserOut):
 class UserInDB (UserOut):
     hashed_password : str
 
+class Token (BaseModel):
+    access_token : str
+    token_type   : str
+
 password_hasher = PasswordHash.recommended()
 
 def hashing_password (credentials : UserIn) -> UserInDB:
@@ -56,13 +60,6 @@ def create_userdb(conn):
     except sqlite3.Error:
         raise HTTPException (status_code=500,detail="Database initialization failed.")
 
-conn = sqlite3.connect("users.db")
-try:
-    create_userdb(conn)
-finally:
-    conn.close()
-users_db : dict [str,UserInDB] = {}
-
 def create_access_token (user_id : int) -> str:
     expire = datetime.now(timezone.utc) + timedelta (minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload = {"sub" : str(user_id), "exp" : expire}
@@ -70,19 +67,34 @@ def create_access_token (user_id : int) -> str:
 
 @router.post ("/signup", response_model=UserOut, status_code=201)
 def signup (credentials:UserIn) -> UserOut :
-    if credentials.username in users_db:
-        raise HTTPException (status_code=400,detail="Username taken. ")
+    try:
+        conn = sqlite3.connect ("users.db", check_same_thread=False)
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM users WHERE username = ?", (credentials.username,))
+        row = cursor.fetchone()
+        if row:
+            raise HTTPException (status_code=400,detail="Username taken. ")
     
-    user_db  = hashing_password(credentials)
-    users_db [user_db.username] = user_db
-    return UserOut(username=user_db.username)
+        user_db  = hashing_password(credentials)
+        cursor.execute ("INSERT INTO users (username,hashed_password) VALUES (?,?)",(user_db.username,user_db.hashed_password) )
+        conn.commit()
+        return UserOut(username=user_db.username)
+    finally:
+        conn.close()
 
-@router.post ("/login", response_model=UserOut, status_code=200)
-def login (credentials:UserIn) -> UserOut:
-    user_db = users_db.get(credentials.username)
-    if not user_db or not password_hasher.verify(credentials.password, user_db.hashed_password):
-        raise HTTPException(status_code=401,detail="Invalid credentials.")
-    return UserOut (username=user_db.username)
+@router.post ("/login", response_model=Token, status_code=200)
+def login (credentials:UserIn) -> Token:
+    try:
+        conn = sqlite3.connect("users.db", check_same_thread=False)
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, username, hashed_password FROM users WHERE username = ?", (credentials.username,))
+        row = cursor.fetchone()
+        if not row or not password_hasher.verify(credentials.password, row[2]):
+            raise HTTPException(status_code=401,detail="Invalid credentials.")
+        token = create_access_token(user_id=row[0])
+        return Token (access_token=token,token_type="bearer")
+    finally:
+        conn.close()
 
 def verify_decode_token(token: str):
     try:
@@ -92,13 +104,8 @@ def verify_decode_token(token: str):
         raise HTTPException (status_code=401,detail="Invalid token")
     if not sub:
         raise HTTPException (status_code=401,detail="Token not found")
-    return int(sub)
+    return int(sub)    
 
-def get_current_user (authorization : str | None = Header(default=None)) -> int:
-    if not authorization or not authorization.startswith("Bearer"):
-        raise HTTPException (status_code=status.HTTP_401_UNAUTHORIZED,detail="Not authenticated")
-    
-    token = authorization.removeprefix("Bearer").strip()
+def get_current_user (token : str = Depends(oauth2_scheme)) -> str:
     user_id = verify_decode_token(token=token)
-    return user_id    
-
+    return user_id
