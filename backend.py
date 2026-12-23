@@ -9,7 +9,7 @@ from authentication import router as auth_router
 app = FastAPI()
 app.include_router(auth_router)
 
-app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
+#app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
 
 def get_db():
     connection = sqlite3.connect ("tasks.db", check_same_thread=False)
