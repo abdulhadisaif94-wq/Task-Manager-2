@@ -7,29 +7,7 @@ from authentication import create_userdb ,get_current_user ,router as auth_route
 from contextlib import asynccontextmanager
 import sqlite3
 
-@asynccontextmanager
-async def lifespan (app:FastAPI):
-    conn = sqlite3.connect ("users.db", check_same_thread=False)
-    try:
-        create_userdb(conn)
-    finally:
-        conn.close()
-
-app = FastAPI(lifespan=lifespan)
-app.include_router(auth_router)
-
-#app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
-
-def get_db():
-    connection = sqlite3.connect ("tasks.db", check_same_thread=False)
-    connection.row_factory = sqlite3.Row
-    try:
-        yield connection
-    finally:
-        connection.close()
-
-@app.on_event ("startup")
-def init_db():
+def init_tasksdb():
     conn = sqlite3.connect ("tasks.db", check_same_thread=False)
     try:
         cursor = conn.cursor()
@@ -38,7 +16,26 @@ def init_db():
     finally:
         conn.close()
 
-init_db()
+@asynccontextmanager
+async def lifespan (app:FastAPI):
+    user_conn = sqlite3.connect ("users.db", check_same_thread=False)
+    try:
+        create_userdb(user_conn)
+    finally:
+        user_conn.close()
+        init_tasksdb()
+        yield
+
+app = FastAPI(lifespan=lifespan)
+app.include_router(auth_router)
+
+def get_db():
+    connection = sqlite3.connect ("tasks.db", check_same_thread=False)
+    connection.row_factory = sqlite3.Row
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 class Tasks(BaseModel):
     Title     : str  
