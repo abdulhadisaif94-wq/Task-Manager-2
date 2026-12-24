@@ -1,11 +1,21 @@
 const TOKEN_KEY = "access_token";
 
+function gettoken() {return localStorage.getItem(TOKEN_KEY)}
+
 function getAuthHeaders(extra = {}) {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = gettoken();
   return {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...extra,
   };
+}
+
+function setAuthenticatedView (isloggedin) {
+  const loginSection = document.getElementById("login");
+  const tasksSection = document.getElementById("tasks");
+
+  if (loginSection) {loginSection.style.display = isloggedin ? "none" : "block";}
+  if (tasksSection) {tasksSection.style.display = isloggedin ? "block": "none" ;}
 }
 
 document.getElementById("userform").addEventListener("submit", async function (e) {
@@ -62,6 +72,26 @@ document.getElementById("signup-btn").addEventListener("click", async function (
     alert(message);
   }
 });
+
+function logout () {
+  localStorage.removeItem(TOKEN_KEY);
+  const tasklist = document.getElementById("task-list");
+  if (tasklist) {taskList.innerHTML = "";}
+  setAuthenticatedView(false);
+}
+
+const logoutbtn = document.getElementById("logout-btn")
+if (logoutbtn) {logoutbtn.addEventListener("click", logout)}
+
+document.addEventListener("DOMContentLoaded", async function () {
+  const token = getToken();
+  if (!token) {
+    setAuthenticatedView(false);
+    return;
+  }
+  setAuthenticatedView(true);
+  await loadtasks();
+})
 
 document.getElementById("taskform").addEventListener("submit", async function (e) {
   e.preventDefault();
