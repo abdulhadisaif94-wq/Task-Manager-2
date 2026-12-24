@@ -48,6 +48,12 @@ def home():
         raise HTTPException(status_code=404,detail="File not found. ")
     return FileResponse (target)
 
+@app.get("/app.js")
+def serve_app_js():
+    target = (FilePath(__file__).parent / "app.js").resolve()
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="app.js not found.")
+    return FileResponse(target, media_type="application/javascript")
 
 @app.post("/welcome")
 def welcome (username : str = Form (), password : str = Form()):
