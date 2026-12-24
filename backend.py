@@ -3,10 +3,19 @@ from fastapi.responses       import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib                 import Path as FilePath
 from pydantic                import BaseModel
+from authentication import create_userdb ,get_current_user ,router as auth_router
+from contextlib import asynccontextmanager
 import sqlite3
-from authentication import router as auth_router
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan (app:FastAPI):
+    conn = sqlite3.connect ("users.db", check_same_thread=False)
+    try:
+        create_userdb(conn)
+    finally:
+        conn.close()
+
+app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router)
 
 #app.add_middleware(CORSMiddleware,allow_origins = ["null"],allow_methods = ["*"],allow_headers = ["*"],)
@@ -48,30 +57,30 @@ def welcome (username : str = Form (), password : str = Form()):
     return f"Welcome {username}"
 
 @app.post("/add")
-def add_task (Title : str = Form(), Completed : bool = Form(), conn : sqlite3.Connection = Depends (get_db)):
+def add_task (Title : str = Form(), Completed : bool = Form(),user_id : int = Depends(get_current_user) , conn : sqlite3.Connection = Depends (get_db)):
     task = Tasks (Title=Title,Completed=Completed)
     cursor = conn.cursor()
-    cursor.execute("INSERT INTO tasks (Title,Completed) VALUES (?,?)", (task.Title,task.Completed))
+    cursor.execute("INSERT INTO tasks (user_id ,Title,Completed) VALUES (?,?,?)", (user_id ,task.Title, task.Completed))
     conn.commit()
     return {"message" : f"{task.Title} Added successfully" }
 
 @app.get("/tasks")
-def show_tasks (conn : sqlite3.Connection = Depends (get_db)):
+def show_tasks (user_id : int = Depends (get_current_user),conn : sqlite3.Connection = Depends (get_db)):
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM tasks")
+    cursor.execute("SELECT * FROM tasks WHERE user_id = ?", (user_id,))
     return cursor.fetchall()
 
 @app.put("/complete/{task_id}")
-def complete_task(task_id : int, conn : sqlite3.Connection = Depends(get_db)):
+def complete_task(task_id : int ,user_id : int = Depends (get_current_user) , conn : sqlite3.Connection = Depends(get_db)):
     cursor = conn.cursor()
-    cursor.execute ("UPDATE tasks SET Completed = 1 WHERE id = ?", (task_id,))
+    cursor.execute ("UPDATE tasks SET Completed = 1 WHERE id = ? AND user_id = ?", (task_id,user_id))
     conn.commit()
     return {"message": "Updated", "id" : task_id}
 
 @app.delete("/delete/{task_id}")
-def delete_task (task_id : int, conn : sqlite3.Connection = Depends(get_db)):
+def delete_task (task_id : int ,user_id : int = Depends(get_current_user)  ,conn : sqlite3.Connection = Depends(get_db)):
     cursor = conn.cursor()
-    cursor.execute ("DELETE FROM tasks WHERE id = ?", (task_id,))
+    cursor.execute ("DELETE FROM tasks WHERE id = ? AND user_id = ?", (task_id,user_id))
     conn.commit()
     return {"message" : "Deleted", "id" : task_id}
 
