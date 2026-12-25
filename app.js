@@ -73,7 +73,7 @@ document.getElementById("signup-btn").addEventListener("click", async function (
 
   if (loginResponse.ok) {
     const tokenData = await loginResponse.json();
-    setToken(tokenData.access_token);
+    settoken(tokenData.access_token);
     document.getElementById("login").style.display = "none";
     document.getElementById("tasks").style.display = "block";
     alert("Signed up successfully");
