@@ -99,7 +99,7 @@ const logoutbtn = document.getElementById("logout-btn")
 if (logoutbtn) {logoutbtn.addEventListener("click", logout)}
 
 document.addEventListener("DOMContentLoaded", async function () {
-  const token = getToken();
+  const token = gettoken();
   if (!token) {
     setAuthenticatedView(false);
     return;
