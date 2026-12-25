@@ -91,7 +91,7 @@ document.getElementById("signup-btn").addEventListener("click", async function (
 function logout () {
   localStorage.removeItem(TOKEN_KEY);
   const tasklist = document.getElementById("task-list");
-  if (tasklist) {taskList.innerHTML = "";}
+  if (tasklist) {tasklist.innerHTML = "";}
   setAuthenticatedView(false);
 }
 
