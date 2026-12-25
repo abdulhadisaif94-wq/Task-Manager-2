@@ -11,7 +11,15 @@ def init_tasksdb():
     conn = sqlite3.connect ("tasks.db", check_same_thread=False)
     try:
         cursor = conn.cursor()
-        cursor.execute ("""CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, user_id INTEGER, Title TEXT, Completed INTEGER)""")
+        cursor.execute (
+        """CREATE TABLE IF NOT EXISTS tasks(
+        id INTEGER PRIMARY KEY,
+        UserTaskNumber INTEGER, 
+        user_id INTEGER NOT NULL,
+        Title TEXT,
+        Completed INTEGER
+        UNIQUE (user_id, UserTaskNumber)
+        )""")
         conn.commit()
     finally:
         conn.close()
@@ -55,22 +63,23 @@ def serve_app_js():
         raise HTTPException(status_code=404, detail="app.js not found.")
     return FileResponse(target, media_type="application/javascript")
 
-@app.post("/welcome")
-def welcome (username : str = Form (), password : str = Form()):
-    return f"Welcome {username}"
-
 @app.post("/add")
 def add_task (Title : str = Form(), Completed : bool = Form(),user_id : int = Depends(get_current_user) , conn : sqlite3.Connection = Depends (get_db)):
     task = Tasks (Title=Title,Completed=Completed)
     cursor = conn.cursor()
-    cursor.execute("INSERT INTO tasks (user_id ,Title,Completed) VALUES (?,?,?)", (user_id ,task.Title, task.Completed))
+    next_num = cursor.execute("""SELECT COALESCE(MAX(UserTaskNumber), 0) + 1 WHERE user_id = ?""", (user_id,),).fetchone()[0]
+    cursor.execute("INSERT INTO tasks (user_id ,Title,UserTaskNumber , Completed) VALUES (?,?,?,?)", 
+    (user_id ,task.Title,next_num ,int(task.Completed)))
     conn.commit()
     return {"message" : f"{task.Title} Added successfully" }
 
 @app.get("/tasks")
 def show_tasks (user_id : int = Depends (get_current_user),conn : sqlite3.Connection = Depends (get_db)):
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM tasks WHERE user_id = ?", (user_id,))
+    row = cursor.fetchall()
+    if not row:
+        raise HTTPException(status_code=404,detail="No task found")
+    cursor.execute("SELECT * FROM tasks WHERE user_id = ? AND WHERE UserTaskNumber = ?", (user_id,))
     return cursor.fetchall()
 
 @app.put("/complete/{task_id}")
