@@ -1,6 +1,7 @@
 const TOKEN_KEY = "access_token";
 
 function gettoken() {return localStorage.getItem(TOKEN_KEY)}
+function settoken(token) {localStorage.setItem(TOKEN_KEY,token)}
 
 function getAuthHeaders(extra = {}) {
   const token = gettoken();
@@ -53,22 +54,36 @@ document.getElementById("signup-btn").addEventListener("click", async function (
   const response = await fetch("/auth/signup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: name, password }),
+    body: JSON.stringify({ username: name, password: password }),
   });
 
-  if (response.ok) {
+  if (!response.ok) {
     const data = await response.json();
-    if (data.access_token) {
-      localStorage.setItem(TOKEN_KEY, data.access_token);
-    }
+    const message =
+      typeof data.detail === "string" ? data.detail : "Invalid credentials.";
+    alert(message);
+    return;
+  }
+
+  const loginResponse = await fetch("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: name, password: password }),
+  });
+
+  if (loginResponse.ok) {
+    const tokenData = await loginResponse.json();
+    setToken(tokenData.access_token);
     document.getElementById("login").style.display = "none";
     document.getElementById("tasks").style.display = "block";
     alert("Signed up successfully");
     loadtasks();
   } else {
-    const data = await response.json();
+    const data = await loginResponse.json();
     const message =
-      typeof data.detail === "string" ? data.detail : "Invalid credentials.";
+      typeof data.detail === "string"
+        ? data.detail
+        : "Signed up, but automatic login failed.";
     alert(message);
   }
 });
@@ -149,14 +164,10 @@ async function loadtasks() {
           method: "PUT",
           headers: getAuthHeaders(),
         });
-        if (res.ok) {
-          loadtasks();
-        }
+        if (res.ok) {loadtasks();}
       });
       actionCell.appendChild(button);
-    } else {
-      actionCell.textContent = "-";
-    }
+    } else {actionCell.textContent = "-";}
 
     const deleteButton = document.createElement("button");
     deleteButton.textContent = "🗑";
@@ -174,10 +185,7 @@ async function loadtasks() {
 }
 
 async function deleteTasks(task_id) {
-  const response = await fetch(`/delete/${task_id}`, {
-    method: "DELETE",
-    headers: getAuthHeaders(),
-  });
+  const response = await fetch(`/delete/${task_id}`, {method: "DELETE",headers: getAuthHeaders(),});
   if (response.ok) {
     loadtasks();
   }
