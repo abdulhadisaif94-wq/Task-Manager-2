@@ -46,8 +46,8 @@ def get_db():
         connection.close()
 
 class Tasks(BaseModel):
-    Title     : str  
-    Completed : bool 
+    Title     : str
+    Completed : bool
 
 @app.get("/")
 def home():
@@ -64,12 +64,27 @@ def serve_app_js():
     return FileResponse(target, media_type="application/javascript")
 
 @app.post("/add")
-def add_task (Title : str = Form(), Completed : bool = Form(),user_id : int = Depends(get_current_user) , conn : sqlite3.Connection = Depends (get_db)):
+def add_task (
+    Title: str = Form(min_length=1),
+    Completed: bool = Form(False),
+    user_id: int = Depends(get_current_user),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    Title = Title.strip()
+    if not Title:
+        raise HTTPException(status_code=422, detail="Title cannot be empty.")
     task = Tasks (Title=Title,Completed=Completed)
     cursor = conn.cursor()
-    next_num = cursor.execute("""SELECT COALESCE(MAX(UserTaskNumber), 0) + 1 WHERE user_id = ?""", (user_id,),).fetchone()[0]
-    cursor.execute("INSERT INTO tasks (user_id ,Title,UserTaskNumber , Completed) VALUES (?,?,?,?)", 
-    (user_id ,task.Title,next_num ,int(task.Completed)))
+    next_num = cursor.execute(
+        """SELECT COALESCE(MAX(UserTaskNumber), 0) + 1
+        FROM tasks
+        WHERE user_id = ?""",
+        (user_id,),
+    ).fetchone()[0]
+    cursor.execute(
+        "INSERT INTO tasks (user_id, Title, UserTaskNumber, Completed) VALUES (?, ?, ?, ?)",
+        (user_id, task.Title, next_num, int(task.Completed)),
+    )
     conn.commit()
     return {"message" : f"{task.Title} Added successfully" }
 
@@ -80,8 +95,6 @@ def show_tasks (user_id : int = Depends (get_current_user),conn : sqlite3.Connec
         """SELECT id, UserTaskNumber, user_id, Title, Completed 
         FROM tasks WHERE user_id = ? ORDER BY UserTaskNumber""", 
         (user_id,)).fetchall()
-    if not rows:
-        raise HTTPException(status_code=404,detail="No task found")
     return [dict(row) for row in rows]
 
 @app.put("/complete/{task_id}")
@@ -89,7 +102,7 @@ def complete_task(task_id : int ,user_id : int = Depends (get_current_user) , co
     cursor = conn.cursor()
     cursor.execute ("UPDATE tasks SET Completed = 1 WHERE id = ? AND user_id = ?", (task_id,user_id))
     conn.commit()
-    if cursor.rowcount() == 0:
+    if cursor.rowcount == 0:
         raise HTTPException(status_code=404,detail="No such task found.")
     return {"message": "Updated", "id" : task_id}
 
@@ -98,7 +111,7 @@ def delete_task (task_id : int ,user_id : int = Depends(get_current_user)  ,conn
     cursor = conn.cursor()
     cursor.execute ("DELETE FROM tasks WHERE id = ? AND user_id = ?", (task_id,user_id))
     conn.commit()
-    if cursor.rowcount() == 0:
+    if cursor.rowcount == 0:
         raise HTTPException(status_code=404,detail="No such task found.")
     return {"message" : "Deleted", "id" : task_id}
 
