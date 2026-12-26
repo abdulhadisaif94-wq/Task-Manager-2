@@ -11,13 +11,13 @@ def init_tasksdb():
     conn = sqlite3.connect ("tasks.db", check_same_thread=False)
     try:
         cursor = conn.cursor()
-        cursor.execute (
-        """CREATE TABLE IF NOT EXISTS tasks(
+        cursor.execute ("""
+        CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY,
         UserTaskNumber INTEGER, 
         user_id INTEGER NOT NULL,
         Title TEXT,
-        Completed INTEGER
+        Completed INTEGER,
         UNIQUE (user_id, UserTaskNumber)
         )""")
         conn.commit()
@@ -31,8 +31,8 @@ async def lifespan (app:FastAPI):
         create_userdb(user_conn)
     finally:
         user_conn.close()
-        init_tasksdb()
-        yield
+    init_tasksdb()
+    yield
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router)
