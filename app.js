@@ -144,13 +144,13 @@ async function loadtasks() {
   taskList.innerHTML = "";
 
   tasks.forEach((task) => {
-    const id = task.UserTaskNumber ?? task[2];
+    const task_id = task.UserTaskNumber ?? task[2];
     const title = task.Title ?? task[4];
     const completed = Boolean(task.Completed ?? task[5]);
 
     const row = document.createElement("tr");
     row.innerHTML = `
-      <td>${id}</td>
+      <td>${task_id}</td>
       <td>${title}</td>
       <td>${completed ? "Completed" : "Pending"}</td>
     `;
