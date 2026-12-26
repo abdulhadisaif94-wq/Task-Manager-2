@@ -1,8 +1,8 @@
 
-from fastapi import APIRouter, HTTPException, Depends, Header, status, Form, Body
+from fastapi import APIRouter, HTTPException, Depends, Header, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
-from pydantic import BaseModel, ConfigDict, field_validator, Field
+from pydantic import BaseModel, ConfigDict, field_validator, Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from datetime import datetime, timedelta, timezone
 import jwt
@@ -82,26 +82,25 @@ def signup (credentials:UserIn) -> UserOut :
         conn.close()
 
 @router.post ("/login", response_model=Token, status_code=200)
-def login (
-    username: str | None = Form(None),
-    password: str | None = Form(None),
-    credentials: UserIn | None = Body(None),
-) -> Token:
-    if credentials is not None:
-        login_username = credentials.username
-        login_password = credentials.password
-    elif username is not None and password is not None:
-        login_username = username
-        login_password = password
-    else:
+async def login(request: Request) -> Token:
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    try:
+        if content_type == "application/json":
+            payload = await request.json()
+        elif content_type in ("application/x-www-form-urlencoded", "multipart/form-data"):
+            payload = dict(await request.form())
+        else:
+            raise HTTPException(status_code=415, detail="Unsupported login request content type.")
+        credentials = UserIn.model_validate(payload)
+    except (ValueError, ValidationError):
         raise HTTPException(status_code=422, detail="Username and password are required.")
 
     try:
         conn = sqlite3.connect("users.db", check_same_thread=False)
         cursor = conn.cursor()
-        cursor.execute("SELECT id, username, hashed_password FROM users WHERE username = ?", (login_username,))
+        cursor.execute("SELECT id, username, hashed_password FROM users WHERE username = ?", (credentials.username,))
         row = cursor.fetchone()
-        if not row or not password_hasher.verify(login_password, row[2]):
+        if not row or not password_hasher.verify(credentials.password, row[2]):
             raise HTTPException(status_code=401,detail="Invalid credentials.")
         token = create_access_token(user_id=row[0])
         return Token (access_token=token,token_type="bearer")
