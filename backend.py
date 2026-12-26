@@ -76,17 +76,21 @@ def add_task (Title : str = Form(), Completed : bool = Form(),user_id : int = De
 @app.get("/tasks")
 def show_tasks (user_id : int = Depends (get_current_user),conn : sqlite3.Connection = Depends (get_db)):
     cursor = conn.cursor()
-    row = cursor.fetchall()
-    if not row:
+    rows = cursor.execute(
+        """SELECT id, UserTaskNumber, user_id, Title, Completed 
+        FROM tasks WHERE user_id = ? ORDER BY UserTaskNumber""", 
+        (user_id,)).fetchall()
+    if not rows:
         raise HTTPException(status_code=404,detail="No task found")
-    cursor.execute("SELECT * FROM tasks WHERE user_id = ? AND WHERE UserTaskNumber = ?", (user_id,))
-    return cursor.fetchall()
+    return [dict(row) for row in rows]
 
 @app.put("/complete/{task_id}")
 def complete_task(task_id : int ,user_id : int = Depends (get_current_user) , conn : sqlite3.Connection = Depends(get_db)):
     cursor = conn.cursor()
     cursor.execute ("UPDATE tasks SET Completed = 1 WHERE id = ? AND user_id = ?", (task_id,user_id))
     conn.commit()
+    if cursor.rowcount() == 0:
+        raise HTTPException(status_code=404,detail="No such task found.")
     return {"message": "Updated", "id" : task_id}
 
 @app.delete("/delete/{task_id}")
@@ -94,6 +98,8 @@ def delete_task (task_id : int ,user_id : int = Depends(get_current_user)  ,conn
     cursor = conn.cursor()
     cursor.execute ("DELETE FROM tasks WHERE id = ? AND user_id = ?", (task_id,user_id))
     conn.commit()
+    if cursor.rowcount() == 0:
+        raise HTTPException(status_code=404,detail="No such task found.")
     return {"message" : "Deleted", "id" : task_id}
 
 
