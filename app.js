@@ -144,9 +144,9 @@ async function loadtasks() {
   taskList.innerHTML = "";
 
   tasks.forEach((task) => {
-    const id = task.id ?? task[0];
-    const title = task.Title ?? task[2];
-    const completed = Boolean(task.Completed ?? task[3]);
+    const id = task.UserTaskNumber ?? task[2];
+    const title = task.Title ?? task[4];
+    const completed = Boolean(task.Completed ?? task[5]);
 
     const row = document.createElement("tr");
     row.innerHTML = `
