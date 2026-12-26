@@ -4,7 +4,6 @@ from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import jwt
 import sqlite3
